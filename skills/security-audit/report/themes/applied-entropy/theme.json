@@ -1,0 +1,108 @@
+{
+  "name": "Applied Entropy",
+  "credit": "An Applied Entropy project",
+  "credit_url": "https://appliedentropy.dev",
+  "marks": {
+    "rail": "mark-rail.svg",
+    "lockup": "lockup-print.svg"
+  },
+  "accent_bar": "linear-gradient(90deg,#C21CF0 0%,#FF2D8A 14%,#FF5A2D 28%,#FF9A00 40%,#FFE000 50%,#3EE05A 62%,#00C8FF 76%,#3D5AFE 90%,#8E2DE2 100%)",
+  "fonts": {
+    "display": {
+      "family": "Red Hat Display",
+      "file": "fonts/RedHatDisplay.woff2",
+      "weight": "300 900",
+      "fallback": "system-ui, sans-serif"
+    },
+    "text": {
+      "family": "Red Hat Text",
+      "file": "fonts/RedHatText.woff2",
+      "weight": "300 700",
+      "fallback": "system-ui, sans-serif"
+    },
+    "mono": {
+      "family": "Red Hat Mono",
+      "file": "fonts/RedHatMono.woff2",
+      "weight": "300 700",
+      "fallback": "ui-monospace, monospace"
+    }
+  },
+  "tokens": {
+    "rail": {
+      "bg": "#0B0D17",
+      "fg": "#F8FAFC",
+      "muted": "#9CA3AF",
+      "line": "#1F2937",
+      "active": "#072530",
+      "active-line": "#22D3EE"
+    },
+    "light": {
+      "bg": "#F8FAFC",
+      "surface": "#FFFFFF",
+      "sunken": "#F1F5F9",
+      "fg": "#0B0D17",
+      "muted": "#4B5563",
+      "line": "#E5E7EB",
+      "line-strong": "#CBD5E1",
+      "link": "#0E7490",
+      "action": "#06B6D4",
+      "on-action": "#0B0D17",
+      "critical": "#FFFFFF",
+      "critical-bg": "#B91C1C",
+      "critical-edge": "#7F1D1D",
+      "high": "#B91C1C",
+      "high-bg": "#FEF2F2",
+      "medium": "#B45309",
+      "medium-bg": "#FFFBEB",
+      "low": "#15803D",
+      "low-bg": "#ECFDF3",
+      "info": "#0E7490",
+      "info-bg": "#ECFEFF",
+      "code-bg": "#0B0D17",
+      "code-fg": "#E5E7EB",
+      "code-head": "#F1F5F9",
+      "code-muted": "#374151",
+      "fix": "#15803D",
+      "fix-bg": "#F0FDF4",
+      "focus": "#0891B2",
+      "diff-add": "#12351F",
+      "diff-del": "#3F1518"
+    },
+    "dark": {
+      "bg": "#0B0D17",
+      "surface": "#151925",
+      "sunken": "#080A12",
+      "fg": "#F8FAFC",
+      "muted": "#9CA3AF",
+      "line": "#1F2937",
+      "line-strong": "#374151",
+      "link": "#67E8F9",
+      "action": "#22D3EE",
+      "on-action": "#0B0D17",
+      "critical": "#0B0D17",
+      "critical-bg": "#F87171",
+      "critical-edge": "#FCA5A5",
+      "high": "#F87171",
+      "high-bg": "#2A0E0E",
+      "medium": "#FBBF24",
+      "medium-bg": "#241A06",
+      "low": "#4ADE80",
+      "low-bg": "#0B2016",
+      "info": "#67E8F9",
+      "info-bg": "#072530",
+      "code-bg": "#080A12",
+      "code-fg": "#E5E7EB",
+      "code-head": "#2A3242",
+      "code-muted": "#E5E7EB",
+      "fix": "#4ADE80",
+      "fix-bg": "#0B2016",
+      "focus": "#22D3EE",
+      "diff-add": "#0F2C1B",
+      "diff-del": "#361214"
+    }
+  },
+  "display_weight": {
+    "light": 800,
+    "dark": 740
+  }
+}

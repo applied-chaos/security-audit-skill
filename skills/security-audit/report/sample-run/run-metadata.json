@@ -1,0 +1,10 @@
+{
+ "run_id": "sample",
+ "repo": "example/acme-orders",
+ "target": "acme-orders",
+ "source_ref": "0123456789abcdef0123456789abcdef01234567 (main)",
+ "profile": "standard",
+ "scope_paths": [],
+ "run_status": "complete",
+ "recon_gaps": []
+}

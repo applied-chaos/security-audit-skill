@@ -181,6 +181,10 @@ For each confirmed `medium`, `high`, or `critical` record, copy the complete sou
 
 For every unresolved record, copy the source trace, verified evidence, exact blocker, affected boundary, and each applicable bounded local or owner-observed resolution plan. Keep these as prioritized leads without severity. Do not turn them into live test guidance or assume the missing deployment fact.
 
+#### `SIMPLE-SUMMARY.html` and `SIMPLE-SUMMARY.md`
+
+The plain-language summary for developers, architects and managers. `security-summary-writer` rewrites each final `confirmed` and `needs_validation` record into `summary.json` (headline, what is wrong, realistic worst case, harmless proof, fix with the record's own code change when it has one, CWE and OWASP), and `report/simple-summary.cjs` renders both files from `findings.json`, `summary.json`, the coverage ledger and run metadata. The generator, not the writer, decides counts, IDs, order and the fix-first list: every `critical` and `high` record, plus any `medium` record whose writer entry sets `needs_no_account`. It refuses a `summary.json` whose fingerprints do not match the final records. The HTML is one self-contained file that follows the viewer's light or dark setting and prints as an A4 document. The default theme is `report/themes/applied-entropy`; a white-label theme directory with the same `theme.json` shape replaces it completely (`--theme`). Worst cases stay realistic: they keep the record's conditions and never exceed its demonstrated impact.
+
 HTTP is one possible native interface, not the default. A library finding may use a function call, a parser a fixture, a CLI a command, a desktop app an IPC or file action, and infrastructure a locally rendered policy. Do not require an endpoint, external account, or live environment that the target does not have.
 
 Keep the report proportional to the evidence. A clean run may have zero confirmed records. State that result and the remaining coverage/validation limits without inventing LOW findings.

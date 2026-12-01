@@ -1,0 +1,38 @@
+[
+ {
+  "coverage_id": "u0",
+  "surface": "Order search",
+  "attack_class": "Injection",
+  "status": "covered"
+ },
+ {
+  "coverage_id": "u1",
+  "surface": "Order API",
+  "attack_class": "Access control",
+  "status": "covered"
+ },
+ {
+  "coverage_id": "u2",
+  "surface": "Password reset",
+  "attack_class": "Abuse",
+  "status": "covered"
+ },
+ {
+  "coverage_id": "u3",
+  "surface": "Error handling",
+  "attack_class": "Disclosure",
+  "status": "covered"
+ },
+ {
+  "coverage_id": "u4",
+  "surface": "Payment webhooks",
+  "attack_class": "Authentication",
+  "status": "candidate"
+ },
+ {
+  "coverage_id": "u5",
+  "surface": "Admin panel",
+  "attack_class": "Access control",
+  "status": "covered"
+ }
+]

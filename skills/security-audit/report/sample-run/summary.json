@@ -1,0 +1,106 @@
+{
+ "posture": "This is a synthetic sample for previewing report themes. An attacker can read the whole order database through the search box, and any customer can read other customers' orders.",
+ "hardening": [
+  "Set a short lifetime on session cookies."
+ ],
+ "findings": [
+  {
+   "fingerprint": "orders:OrderSearch.query:sql-concat",
+   "class": "SQL injection",
+   "headline": "Order search runs attacker-written SQL",
+   "plain": "The order search puts the `q` value straight into a SQL query. An attacker can change what the query does.",
+   "worst_case": "A logged-in customer reads every order and customer record in the database.",
+   "proof": {
+    "kind": "command",
+    "text": "curl -s \"$HOST/orders/search?q=1%27%20OR%20pg_sleep(5)--\" -H \"Authorization: Bearer $TOKEN\"",
+    "expect": "The response takes about five seconds longer than a normal search."
+   },
+   "fix": "Pass `q` as a bound parameter in `src/orders/search.py` instead of building the SQL string.",
+   "needs_no_account": false,
+   "fix_first_reason": "One request exposes the whole database.",
+   "cwe": [
+    89
+   ],
+   "owasp": "A03",
+   "fix_code": [
+    {
+     "file": "src/orders/search.py",
+     "code": "def search_orders(db, q):\n    return db.execute(\n        \"SELECT id, total FROM orders WHERE reference ILIKE %s\",\n        (f\"%{q}%\",),\n    ).fetchall()"
+    }
+   ]
+  },
+  {
+   "fingerprint": "orders:OrderController.show:missing-owner-check",
+   "class": "Missing authorisation check",
+   "headline": "Customers can read other customers' orders",
+   "plain": "`GET /orders/{id}` returns any order. It does not check that the order belongs to the caller.",
+   "worst_case": "A customer reads the names, addresses and items of other customers' orders.",
+   "proof": {
+    "kind": "command",
+    "text": "curl -s \"$HOST/orders/VICTIM_ID\" -H \"Authorization: Bearer $TOKEN\"",
+    "expect": "The response is another test customer's order."
+   },
+   "fix": "Check that the order's customer id matches the caller before returning it.",
+   "needs_no_account": false,
+   "fix_first_reason": "Every customer's orders are exposed.",
+   "cwe": [
+    639
+   ],
+   "owasp": "A01",
+   "fix_code": [
+    {
+     "file": "src/orders/views.py",
+     "code": "@@ -74,4 +74,6 @@ def show_order(request, order_id):\n     \"\"\"Return one order to its owner.\"\"\"\n-    order = Order.objects.get(pk=order_id)\n+    order = get_object_or_404(Order, pk=order_id)\n+    if order.customer_id != request.user.customer_id:\n+        raise PermissionDenied\n     return JsonResponse(order.as_dict())"
+    }
+   ]
+  },
+  {
+   "fingerprint": "auth:PasswordReset.request:no-rate-limit",
+   "class": "Missing rate limit",
+   "headline": "Password reset can be flooded",
+   "plain": "Anyone can request a password reset email as often as they like.",
+   "worst_case": "An attacker floods a customer's inbox and the mail provider throttles the service.",
+   "proof": {
+    "kind": "check",
+    "text": "Read `src/auth/reset.py` line 23. No limit is applied before the email is sent.",
+    "expect": null
+   },
+   "fix": "Limit reset requests per email address and per client address.",
+   "needs_no_account": true,
+   "fix_first_reason": "Anyone can do this without an account.",
+   "cwe": [
+    770
+   ],
+   "owasp": "A04"
+  },
+  {
+   "fingerprint": "web:ErrorHandler:stack-trace",
+   "class": "Information disclosure",
+   "headline": "Errors show internal code paths",
+   "plain": "An unexpected error returns the full stack trace to the caller.",
+   "worst_case": "An attacker learns file paths and library versions that help plan other attacks.",
+   "proof": {
+    "kind": "command",
+    "text": "curl -s \"$HOST/orders/not-a-number\"",
+    "expect": "The response body contains a Python stack trace."
+   },
+   "fix": "Return a fixed error message and log the trace on the server only.",
+   "needs_no_account": true,
+   "fix_first_reason": null,
+   "cwe": [
+    209
+   ],
+   "owasp": "A05"
+  }
+ ],
+ "needs_validation": [
+  {
+   "fingerprint": "payments:Webhook.verify:signature-optional",
+   "class": "Authentication bypass",
+   "headline": "Payment webhooks may skip the signature check",
+   "plain": "The webhook handler skips the signature check when a setting is empty.",
+   "missing": "The production value of `WEBHOOK_SECRET` is not known from the source.",
+   "next_step": "Ask the owner to confirm `WEBHOOK_SECRET` is set in every environment."
+  }
+ ]
+}

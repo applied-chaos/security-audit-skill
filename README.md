@@ -45,6 +45,14 @@ Multiple runs against the same repo are additive. The skill uses prior ledgers a
 | `validate-findings.test.cjs` | Findings-validator tests and producer-compatible fixture checks |
 | `validate-coverage-ledger.cjs` | Zero-dependency validator for `coverage-ledger.json` in Phases 1–5 |
 | `validate-coverage-ledger.test.cjs` | Coverage-ledger validator tests |
+| `report/simple-summary.cjs` | Renders `SIMPLE-SUMMARY.html` and `.md` from `findings.json`, `summary.json`, the ledger and run metadata |
+| `report/validate-theme.cjs` | Checks a summary theme's keys, files and WCAG AA contrast |
+| `report/themes/applied-entropy/` | Default summary theme |
+| `report/sample-run/` | Synthetic run for previewing themes |
+
+`examples/simple-summary/` holds a rendered summary of the sample run, as HTML and Markdown, with a README on what it shows and how to regenerate it.
+
+The sibling skill `skills/security-audit-theme/` builds a white-label summary theme from a brand's design system, CSS, logo and fonts.
 
 ## Installation
 

@@ -1,0 +1,204 @@
+[
+ {
+  "verdict": "confirmed",
+  "fingerprint": "orders:OrderSearch.query:sql-concat",
+  "title": "Order search builds SQL from the q parameter",
+  "description": "Order search builds SQL from the q parameter",
+  "root_cause": "-",
+  "intended_behavior": "-",
+  "trace": [
+   {
+    "kind": "source",
+    "file": "src/orders/search.py",
+    "line": 42,
+    "scope": "-",
+    "description": "-"
+   },
+   {
+    "kind": "source",
+    "file": "src/db/raw.py",
+    "line": 18,
+    "scope": "-",
+    "description": "-"
+   }
+  ],
+  "evidence": [],
+  "conditions": [],
+  "execution": {
+   "attacker_perspective": "-",
+   "payloads": [],
+   "instructions": "-",
+   "observed_result": "-"
+  },
+  "remediation": {
+   "strategy": "-"
+  },
+  "severity": {
+   "likelihood": {
+    "score": "critical",
+    "reason": "-"
+   },
+   "impact": {
+    "score": "critical",
+    "reason": "-"
+   },
+   "overall_severity": "critical"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "-"
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "orders:OrderController.show:missing-owner-check",
+  "title": "Any customer can read any order by id",
+  "description": "Any customer can read any order by id",
+  "root_cause": "-",
+  "intended_behavior": "-",
+  "trace": [
+   {
+    "kind": "source",
+    "file": "src/orders/views.py",
+    "line": 77,
+    "scope": "-",
+    "description": "-"
+   }
+  ],
+  "evidence": [],
+  "conditions": [],
+  "execution": {
+   "attacker_perspective": "-",
+   "payloads": [],
+   "instructions": "-",
+   "observed_result": "-"
+  },
+  "remediation": {
+   "strategy": "-"
+  },
+  "severity": {
+   "likelihood": {
+    "score": "high",
+    "reason": "-"
+   },
+   "impact": {
+    "score": "high",
+    "reason": "-"
+   },
+   "overall_severity": "high"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "-"
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "auth:PasswordReset.request:no-rate-limit",
+  "title": "Password reset requests have no rate limit",
+  "description": "Password reset requests have no rate limit",
+  "root_cause": "-",
+  "intended_behavior": "-",
+  "trace": [
+   {
+    "kind": "source",
+    "file": "src/auth/reset.py",
+    "line": 23,
+    "scope": "-",
+    "description": "-"
+   }
+  ],
+  "evidence": [],
+  "conditions": [],
+  "execution": {
+   "attacker_perspective": "-",
+   "payloads": [],
+   "instructions": "-",
+   "observed_result": "-"
+  },
+  "remediation": {
+   "strategy": "-"
+  },
+  "severity": {
+   "likelihood": {
+    "score": "medium",
+    "reason": "-"
+   },
+   "impact": {
+    "score": "medium",
+    "reason": "-"
+   },
+   "overall_severity": "medium"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "-"
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "web:ErrorHandler:stack-trace",
+  "title": "Errors return a full stack trace",
+  "description": "Errors return a full stack trace",
+  "root_cause": "-",
+  "intended_behavior": "-",
+  "trace": [
+   {
+    "kind": "source",
+    "file": "src/app.py",
+    "line": 112,
+    "scope": "-",
+    "description": "-"
+   }
+  ],
+  "evidence": [],
+  "conditions": [],
+  "execution": {
+   "attacker_perspective": "-",
+   "payloads": [],
+   "instructions": "-",
+   "observed_result": "-"
+  },
+  "remediation": {
+   "strategy": "-"
+  },
+  "severity": {
+   "likelihood": {
+    "score": "low",
+    "reason": "-"
+   },
+   "impact": {
+    "score": "low",
+    "reason": "-"
+   },
+   "overall_severity": "low"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "-"
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "payments:Webhook.verify:signature-optional",
+  "title": "Webhook signature check may be skipped",
+  "description": "-",
+  "claimed_root_cause": "-",
+  "trace": [
+   {
+    "kind": "source",
+    "file": "src/payments/webhook.py",
+    "line": 31,
+    "scope": "-",
+    "description": "-"
+   }
+  ],
+  "evidence": [],
+  "blockers": [
+   "-"
+  ],
+  "validation_plan": {
+   "local": "-"
+  }
+ }
+]

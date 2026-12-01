@@ -28,6 +28,34 @@ This skill is agent-neutral:
 
 Use equivalent platform capabilities while preserving role, write-isolation, prompt, and independence boundaries.
 
+### Claude Code execution
+
+On Claude Code, full audit mode runs as the [workflows/security-audit.js](workflows/security-audit.js) Workflow so the parent's context stays small. Run the parent on the strongest available model (Mythos where available, else Opus): roles marked `inherit` run on it. Install the role agents once with `ln -s <skill-dir>/agents/security-*.md ~/.claude/agents/`, then start a new session.
+
+1. **Preflight.** Before setup, run `node <skill-dir>/preflight.cjs --profile <profile>`. It measures this session's and recent subagents' startup context and lists loaded MCP servers; jcodemunch is the only allowed MCP server. If the verdict is `WARN`, show its output and ask the user whether to continue anyway or restart lean. For a lean restart, run it again with `--write-mcp-config`, give the user the printed `lean restart` command to launch a new session from the target directory, and stop.
+2. **Setup.** Resolve every value under "Full audit setup", the profile, scope, and any agent budget. Create the output directory. Do not write `run-metadata.json` yourself; the workflow's steward does.
+3. **Launch.** Tell the user the profile, the rough agent count (about 20 for `quick`, 40-110 for `standard`, more for `deep`), and that this full audit request is the opt-in to that scale. Then Read `<skill-dir>/workflows/security-audit.js` and call Workflow with its full text as `script` (Workflow refuses a `scriptPath` outside the session's working directories, and the skill directory usually is), and `args` as a JSON object, not a string: `{skillDir, target, outputDir, profile, scopePaths, maxAgents, runId, sourceRef, theme, idPrefix}`. `maxAgents` is the agent budget, or null. `theme` is a white-label theme directory for the simple summary: the user's choice, else `.security-audit/theme/` in the working directory or the target when it holds a `theme.json`, else null for the default Applied Entropy theme (the `security-audit-theme` skill creates one); `idPrefix` sets finding IDs such as `APV` (null for `F`).
+4. **Finish.** Report the workflow's returned status, counts, incomplete reasons, and report path. Do not read the run's JSON files into context unless the user asks. After a failure, fix the cause and rerun with `resumeFromRunId` and the `scriptPath` the first Workflow result returned.
+
+In the workflow, every prompt that the phase files tell the parent to send is written by `security-steward` to `agents/<agent-id>/brief.md` with its verbatim blocks copied programmatically, and the agent is pointed at that brief. Hunters and verifiers write their single result object to `agents/<agent-id>/result.json`, which is outside `scratch/` and never exposed to the sandbox. The steward and planner act as the parent: during their calls they are the only writers of shared run files, and they do not count toward the agent budget. A unit whose hunter fails twice becomes `deferred` with reason `hunter_failed_twice`. Hunting stops at 6 waves (10 for `deep`) with reason `wave_cap_reached`.
+
+| Role | Agent | Model |
+|---|---|---|
+| Parent bookkeeping: metadata, ledger, briefs, findings.json, validators | `security-steward` | sonnet |
+| Phase 1 reconnaissance | `security-recon` | sonnet |
+| Phase 1 synthesis: architecture.md, companion selection, ledger seeding | `security-planner` | inherit |
+| Phase 2 hunter, ordinary units | `security-hunter` | sonnet |
+| Phase 2 hunter, hard units (below) | `security-hunter-deep` | inherit |
+| Post-wave and final-clean coverage critic | `security-critic` | opus |
+| Phase 3 candidate verifier, material-replacement re-verifier, and the merged `quick` verifier | `security-verifier` | inherit |
+| Phase 5 final-record reviewer (`standard`, `deep`) | `security-reviewer` | sonnet |
+| Phase 6 report drafts (returned as data; the steward writes them) | `security-report-editor` | sonnet |
+| Phase 6 plain-language simple summary (returned as data; the steward writes `summary.json`) | `security-summary-writer` | sonnet |
+
+Assign a unit to `security-hunter-deep` when any of these hold: the profile is `deep`; it selects a [MEMORY-SAFETY-AND-BINARY.md](MEMORY-SAFETY-AND-BINARY.md) block; its boundary is authentication, session, token, or cryptographic verification; it guards cross-tenant or cross-user isolation; a coverage critic reassigned it; or it revalidates a prior `confirmed` record. Otherwise use `security-hunter`.
+
+Without the Workflow tool, run the phases below directly, using the same agents as `subagent_type`. If the agents are not installed, pass the table's model through the Task tool's `model` parameter. Model routing changes cost, never the evidence bar or the independence rules.
+
 ## Universal execution safety
 
 These rules apply in both operating modes. Source inspection is read-only. Run target-controlled builds, tests, processes, browsers, emulators, fuzzers, and fixture processing only inside an OS-enforced sandbox that provides all of these controls:
@@ -62,6 +90,7 @@ The parent creates and is the only writer of shared run files:
 - `REPORT.md`
 - `FINDINGS-DETAIL.md`
 - `NEEDS-VALIDATION.md`
+- `summary.json`, `SIMPLE-SUMMARY.html`, `SIMPLE-SUMMARY.md`
 
 Each hunter or verifier receives a unique root under `<output-dir>/agents/<agent-id>/`, with separate `scratch/` and `artifacts/` directories. Canonical agent IDs match `^[a-z0-9][a-z0-9_-]{0,63}$` and must not equal a Windows device name such as `con`, `prn`, `aux`, `nul`, `com1` through `com9`, or `lpt1` through `lpt9`. Lowercase IDs prevent case-fold collisions. The agent and every target-controlled process may write only to `scratch/`; retained `artifacts/` is parent-owned, is never exposed to the sandbox, and is writable only by trusted parent-side promotion code. Agents may not change shared files, target source, retained artifacts, or another agent's directory. Do not use `/tmp` or the host home directory as a writable fallback.
 
@@ -174,7 +203,7 @@ In full audit mode, follow all six phases in order:
 3. **Candidate validation** — consolidate fingerprints and give every candidate to a fresh source verifier as defined in [VALIDATION-AND-REPORTING.md](VALIDATION-AND-REPORTING.md).
 4. **Structured output** — write all final `confirmed`, `needs_validation`, and `rejected` records to `findings.json`; validate it with `report-schema.json` and `validate-findings.cjs`, and validate the coverage claim with `validate-coverage-ledger.cjs`.
 5. **Independent record verification** — use fresh agents to verify final source claims and reconcile corrections or state changes.
-6. **Target-neutral report** — derive `REPORT.md`, `FINDINGS-DETAIL.md`, and `NEEDS-VALIDATION.md` from the final records, with no live-probe instructions.
+6. **Target-neutral report** — derive `REPORT.md`, `FINDINGS-DETAIL.md`, and `NEEDS-VALIDATION.md` from the final records, with no live-probe instructions, then the plain-language simple summary (`SIMPLE-SUMMARY.html` and `.md`).
 
 Do not end the run before one of exactly two terminal states: (a) all Phase 6 artifacts are written and both validators pass, or (b) `run_status: "incomplete"` is recorded with its exact reason and the gap is disclosed in the report. Never stop mid-phase.
 
