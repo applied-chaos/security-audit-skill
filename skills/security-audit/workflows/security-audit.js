@@ -15,7 +15,7 @@ export const meta = {
   ],
 }
 
-// args: { skillDir, target, outputDir, profile, scopePaths?, maxAgents?, maxWaves?, runId, sourceRef? }
+// args: { skillDir, target, outputDir, profile, scopePaths?, maxAgents?, maxWaves?, runId, sourceRef?, theme?, idPrefix?, priorLeads? }
 const A = args || {}
 for (const k of ['skillDir', 'target', 'outputDir', 'profile', 'runId']) {
   if (!A[k]) throw new Error(`missing args.${k}`)
@@ -45,6 +45,7 @@ const STEWARD = {
     counts: { type: 'object' },
     assignments: { type: 'array', items: ASSIGNMENT },
     planned: { type: 'integer' }, accepted_work: { type: 'integer' }, candidates: { type: 'integer' },
+    assignment_count: { type: 'integer' },
     run_status: str, incomplete_reason: str,
   },
   required: ['ok', 'summary'],
@@ -103,9 +104,11 @@ const briefPrompt = (a) =>
 // Omit the key entirely to inherit the parent's model.
 const withModel = (opts, model) => (model ? { ...opts, model } : opts)
 
-async function runWorkers(assignments, agentTypeOf, modelOf, phaseName, schema) {
+const HUNTER_CHECK = ' Before you finish, re-read result.json against the schema branches in the brief: every check object must carry the required `artifact` field (null when there is none), and each unit\'s reviewed_paths must equal the union of its check paths. A result that fails either is discarded whole.'
+
+async function runWorkers(assignments, agentTypeOf, modelOf, phaseName, schema, extra = '') {
   return parallel(assignments.map((a) => () =>
-    counted(briefPrompt(a), withModel({
+    counted(briefPrompt(a) + extra, withModel({
       agentType: agentTypeOf(a), phase: phaseName,
       label: `${phaseName.toLowerCase()}:${a.agent_id}`, schema,
     }, modelOf(a))).then((r) => ({ a, r }))))
@@ -136,7 +139,7 @@ phase('Plan')
 const planned = await agent(
   `${CTX}\nPerform the parent's Phase 1 synthesis from RECONNAISSANCE.md: "Prior-run input", "Architecture summary and companion selection", and "Deterministic coverage ledger", plus the prior-run rules under "Coverage and prior runs" in SKILL.md. Write ${O}/architecture.md and seed ${O}/coverage-ledger.json at ${P} granularity${(A.scopePaths || []).length ? ' for the scoped paths, recording the rest out_of_scope' : ''}. Record selected companions and prior-run paths in run-metadata.json. Run the ledger validator until it passes.
 A missing recon result is a gap to note in architecture.md, not something to invent.
-
+${(A.priorLeads || []).length ? `Unverified leads from discarded earlier results; seed a planned unit covering each (they are leads, not findings):\n${A.priorLeads.map((l) => `- ${l}`).join('\n')}\n` : ''}
 Recon results:
 ${recon.map((r, i) => `### Agent ${['1a', '1b', '1c', '1d'][i]}\n${r || '(no result)'}`).join('\n\n')}
 
@@ -175,19 +178,27 @@ while (true) {
 ${maxHunters == null ? '' : `At most ${maxHunters} hunters fit the budget; mark every planned unit beyond that deferred with reason "budget_cannot_reserve_critics_and_validation".`}
 A unit whose hunter has already failed or returned malformed results twice becomes deferred with reason "hunter_failed_twice".
 For each hunter write agents/<id>/brief.md containing the complete "Required hunter prompt" (all 9 parts in order; architecture.md, block maps, ATTACK-CLASSES.md and companion blocks, the core method, promotion procedure, validation rules, and schema branches copied programmatically, verbatim). The brief must say to write the structured hunter result to agents/<id>/result.json, never to scratch.
-Set deep=true per the hard-unit rules in SKILL.md "Claude Code model routing". Validate the ledger. Return assignments with agent_id, brief_path, result_path, deep, and coverage_ids.`,
+Set deep=true per the hard-unit rules in SKILL.md "Claude Code model routing". Validate the ledger. Save the full assignment list, including each hunter's coverage_ids, to agents/wave-${wave}-assignments.json. Return assignment_count = number of hunters, and return EVERY hunter inline in the assignments array with agent_id, brief_path, result_path, and deep (omit coverage_ids from the return to keep it short). Never return a sample, a first entry, or a pointer to the file in place of the full array: only hunters present in the returned array are launched.`,
     'Hunt')
 
   let hunterJobs = asg.assignments || []
+  if (asg.assignment_count != null && hunterJobs.length < asg.assignment_count) {
+    const again = await steward(`list-wave-${wave}`,
+      `The assign-wave-${wave} return held ${hunterJobs.length} assignments but assignment_count was ${asg.assignment_count}. Read ${O}/agents/wave-${wave}-assignments.json and return all ${asg.assignment_count} hunters inline in the assignments array with agent_id, brief_path, result_path, and deep only (no coverage_ids), plus assignment_count. Change no file.`,
+      'Hunt')
+    hunterJobs = again.assignments || []
+    if (hunterJobs.length < asg.assignment_count) throw new Error(`wave ${wave}: steward returned ${hunterJobs.length} of ${asg.assignment_count} assignments`)
+    asg.assignments = hunterJobs
+  }
   if (maxHunters != null && hunterJobs.length > maxHunters) {
     log(`steward assigned ${hunterJobs.length} hunters but budget allows ${maxHunters}; extra assignments not launched`)
     hunterJobs = hunterJobs.slice(0, maxHunters)
   }
-  const hunts = hunterJobs.length ? await runWorkers(hunterJobs, hunterType, hunterModel, 'Hunt', DONE) : []
+  const hunts = hunterJobs.length ? await runWorkers(hunterJobs, hunterType, hunterModel, 'Hunt', DONE, HUNTER_CHECK) : []
   if (hunts.length) log(`wave ${wave}: ${hunts.length} hunters (${hunterJobs.filter((a) => a.deep).length} deep), ${hunts.filter((h) => !h || !h.r).length} died`)
 
   const applied = await steward(`apply-wave-${wave}`,
-    `Perform "Parent consolidation and ledger update" from HUNTING.md for these hunter outcomes. Read each result.json; discard a missing, malformed, or prose-wrapped result without repairing it and return its units to planned. Create stable units for accepted "uncovered" entries. Consolidate candidates by fingerprint and root cause into ${O}/candidates.json (parent bookkeeping). Validate the ledger.
+    `Perform "Parent consolidation and ledger update" from HUNTING.md for these hunter outcomes. Each hunter's coverage_ids are in agents/wave-${wave}-assignments.json. Read each result.json; discard a missing, malformed, or prose-wrapped result without repairing it and return its units to planned. Create stable units for accepted "uncovered" entries. Consolidate candidates by fingerprint and root cause into ${O}/candidates.json (parent bookkeeping). Validate the ledger.
 Then write a post-wave coverage-critic brief at agents/c${wave}-post/brief.md per "Coverage-critic waves" (point to architecture.md and coverage-ledger.json by path; inline the current candidate fingerprints and states and the prior-ledger gap summary; include the exact critic JSON contract). Return it as assignments[0], with candidates = unique candidate count and planned.
 Hunter outcomes: ${outcomes(hunts)}${hunterJobs.length < (asg.assignments || []).length ? `\nNot launched for budget (return their units to deferred with reason "budget_cannot_reserve_critics_and_validation"): ${JSON.stringify((asg.assignments || []).slice(hunterJobs.length).map((a) => a.agent_id))}` : ''}`,
     'Hunt')
