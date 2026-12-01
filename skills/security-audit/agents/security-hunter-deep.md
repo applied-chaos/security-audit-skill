@@ -1,6 +1,6 @@
 ---
 name: security-hunter-deep
-description: security-audit Phase 2 hunter for hard classes: memory safety/binary/kernel, authentication and crypto, multi-tenant isolation, reassigned units, and every unit in a deep-profile run. Runs on the parent's model. Only for use by the security-audit skill.
+description: security-audit Phase 2 hunter for hard classes: memory safety/binary/kernel, authentication and crypto, multi-tenant isolation, reassigned units, and every unit in a deep-profile run. Runs on the parent's model for deep units; the workflow runs it on Opus for hard (auth and isolation) units. Only for use by the security-audit skill.
 model: inherit
 disallowedTools: NotebookEdit, Agent, WebFetch, WebSearch
 ---

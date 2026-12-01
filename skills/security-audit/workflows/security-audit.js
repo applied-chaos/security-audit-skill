@@ -33,7 +33,7 @@ const strs = { type: 'array', items: str }
 const ASSIGNMENT = {
   type: 'object',
   properties: {
-    agent_id: str, brief_path: str, result_path: str, deep: { type: 'boolean' },
+    agent_id: str, brief_path: str, result_path: str, deep: { type: 'boolean' }, hard: { type: 'boolean' },
     coverage_ids: strs, fingerprint: str,
   },
   required: ['agent_id', 'brief_path'],
@@ -150,8 +150,8 @@ log(`plan: ${planned.summary}`)
 
 // Phase 2: waves until a clean critic pass (two for standard/deep)
 let wave = 1, candidates = 0, stopReason = null
-const hunterType = (a) => (a.deep ? 'security-hunter-deep' : 'security-hunter')
-const hunterModel = (a) => (a.deep ? undefined : 'sonnet')
+const hunterType = (a) => (a.deep || a.hard ? 'security-hunter-deep' : 'security-hunter')
+const hunterModel = (a) => (a.deep ? undefined : a.hard ? 'opus' : 'sonnet')
 
 async function runCritic(kind, brief) {
   if (!brief || !brief.brief_path) throw new Error(`no ${kind} critic brief returned in wave ${wave}`)
@@ -178,13 +178,13 @@ while (true) {
 ${maxHunters == null ? '' : `At most ${maxHunters} hunters fit the budget; mark every planned unit beyond that deferred with reason "budget_cannot_reserve_critics_and_validation".`}
 A unit whose hunter has already failed or returned malformed results twice becomes deferred with reason "hunter_failed_twice".
 For each hunter write agents/<id>/brief.md containing the complete "Required hunter prompt" (all 9 parts in order; architecture.md, block maps, ATTACK-CLASSES.md and companion blocks, the core method, promotion procedure, validation rules, and schema branches copied programmatically, verbatim). The brief must say to write the structured hunter result to agents/<id>/result.json, never to scratch.
-Set deep=true per the hard-unit rules in SKILL.md "Claude Code model routing". Validate the ledger. Save the full assignment list, including each hunter's coverage_ids, to agents/wave-${wave}-assignments.json. Return assignment_count = number of hunters, and return EVERY hunter inline in the assignments array with agent_id, brief_path, result_path, and deep (omit coverage_ids from the return to keep it short). Never return a sample, a first entry, or a pointer to the file in place of the full array: only hunters present in the returned array are launched.`,
+Set deep=true or hard=true per the hunter routing rules in SKILL.md "Claude Code execution" (never both). Validate the ledger. Save the full assignment list, including each hunter's coverage_ids, to agents/wave-${wave}-assignments.json. Return assignment_count = number of hunters, and return EVERY hunter inline in the assignments array with agent_id, brief_path, result_path, deep, and hard (omit coverage_ids from the return to keep it short). Never return a sample, a first entry, or a pointer to the file in place of the full array: only hunters present in the returned array are launched.`,
     'Hunt')
 
   let hunterJobs = asg.assignments || []
   if (asg.assignment_count != null && hunterJobs.length < asg.assignment_count) {
     const again = await steward(`list-wave-${wave}`,
-      `The assign-wave-${wave} return held ${hunterJobs.length} assignments but assignment_count was ${asg.assignment_count}. Read ${O}/agents/wave-${wave}-assignments.json and return all ${asg.assignment_count} hunters inline in the assignments array with agent_id, brief_path, result_path, and deep only (no coverage_ids), plus assignment_count. Change no file.`,
+      `The assign-wave-${wave} return held ${hunterJobs.length} assignments but assignment_count was ${asg.assignment_count}. Read ${O}/agents/wave-${wave}-assignments.json and return all ${asg.assignment_count} hunters inline in the assignments array with agent_id, brief_path, result_path, deep, and hard only (no coverage_ids), plus assignment_count. Change no file.`,
       'Hunt')
     hunterJobs = again.assignments || []
     if (hunterJobs.length < asg.assignment_count) throw new Error(`wave ${wave}: steward returned ${hunterJobs.length} of ${asg.assignment_count} assignments`)
@@ -195,7 +195,7 @@ Set deep=true per the hard-unit rules in SKILL.md "Claude Code model routing". V
     hunterJobs = hunterJobs.slice(0, maxHunters)
   }
   const hunts = hunterJobs.length ? await runWorkers(hunterJobs, hunterType, hunterModel, 'Hunt', DONE, HUNTER_CHECK) : []
-  if (hunts.length) log(`wave ${wave}: ${hunts.length} hunters (${hunterJobs.filter((a) => a.deep).length} deep), ${hunts.filter((h) => !h || !h.r).length} died`)
+  if (hunts.length) log(`wave ${wave}: ${hunts.length} hunters (${hunterJobs.filter((a) => a.deep).length} deep, ${hunterJobs.filter((a) => a.hard && !a.deep).length} hard), ${hunts.filter((h) => !h || !h.r).length} died`)
 
   const applied = await steward(`apply-wave-${wave}`,
     `Perform "Parent consolidation and ledger update" from HUNTING.md for these hunter outcomes. Each hunter's coverage_ids are in agents/wave-${wave}-assignments.json. Read each result.json; discard a missing, malformed, or prose-wrapped result without repairing it and return its units to planned. Create stable units for accepted "uncovered" entries. Consolidate candidates by fingerprint and root cause into ${O}/candidates.json (parent bookkeeping). Validate the ledger.

@@ -46,14 +46,15 @@ In the workflow, every prompt that the phase files tell the parent to send is wr
 | Phase 1 reconnaissance | `security-recon` | sonnet |
 | Phase 1 synthesis: architecture.md, companion selection, ledger seeding | `security-planner` | inherit |
 | Phase 2 hunter, ordinary units | `security-hunter` | sonnet |
-| Phase 2 hunter, hard units (below) | `security-hunter-deep` | inherit |
+| Phase 2 hunter, hard units (below, `hard=true`) | `security-hunter-deep` | opus |
+| Phase 2 hunter, deep units (below, `deep=true`) | `security-hunter-deep` | inherit |
 | Post-wave and final-clean coverage critic | `security-critic` | opus |
 | Phase 3 candidate verifier, material-replacement re-verifier, and the merged `quick` verifier | `security-verifier` | inherit |
 | Phase 5 final-record reviewer (`standard`, `deep`) | `security-reviewer` | sonnet |
 | Phase 6 report drafts (returned as data; the steward writes them) | `security-report-editor` | sonnet |
 | Phase 6 plain-language simple summary (returned as data; the steward writes `summary.json`) | `security-summary-writer` | sonnet |
 
-Assign a unit to `security-hunter-deep` when any of these hold: the profile is `deep`; it selects a [MEMORY-SAFETY-AND-BINARY.md](MEMORY-SAFETY-AND-BINARY.md) block; its boundary is authentication, session, token, or cryptographic verification; it guards cross-tenant or cross-user isolation; a coverage critic reassigned it; or it revalidates a prior `confirmed` record. Otherwise use `security-hunter`.
+Mark a unit `deep` (inherit, the parent model) when any of these hold: the profile is `deep`; it selects a [MEMORY-SAFETY-AND-BINARY.md](MEMORY-SAFETY-AND-BINARY.md) block; its boundary is cryptographic verification (signatures, MACs, certificate or token-signature checks); a coverage critic reassigned it; or it revalidates a prior `confirmed` record. Otherwise mark it `hard` (Opus) when its boundary is authentication, session, or token handling, or it guards cross-tenant or cross-user isolation. Otherwise use `security-hunter` (Sonnet). Never set both flags. Mythos is kept for units where a miss is costly and for verification; the verifier re-checks every candidate on the parent model either way.
 
 Without the Workflow tool, run the phases below directly, using the same agents as `subagent_type`. If the agents are not installed, pass the table's model through the Task tool's `model` parameter. Model routing changes cost, never the evidence bar or the independence rules.
 
