@@ -161,7 +161,7 @@ async function runCritic(kind, brief) {
   return steward(`apply-critic-${kind}`,
     `Apply this ${kind} coverage-critic result (critic ${brief.agent_id}) per "Coverage-critic waves" in HUNTING.md.${QUICK ? ' Quick profile: record accepted discoveries and reassignments as deferred, never planned.' : ''}
 ${c ? `Critic result: ${JSON.stringify(c)}` : 'The critic died: accept no work, and record the missing critic in run-metadata.json bookkeeping.'}
-Validate the ledger. Return accepted_work (accepted missing units plus legitimate reassignments) and planned.
+Record this critic's outcome in run-metadata.json: append {agent_id, kind, wave, missing_units, reassign_ids, stop} (counts for the two lists) to a "critics" array, and set "final_critic" to one sentence stating the most recent critic's result. The critic returns its result to the workflow and writes no result.json. Validate the ledger. Return accepted_work (accepted missing units plus legitimate reassignments) and planned.
 ${kind === 'post' && !QUICK ? `If accepted_work is 0 and no planned units remain, also write a distinct final-clean critic brief (fresh agent id) and return it as assignments[0].` : ''}`,
     'Critic')
 }
@@ -226,6 +226,12 @@ phase('Validate')
 let vb = await steward('verifier-briefs',
   `Perform the opening consolidation of Phase 3 in VALIDATION-AND-REPORTING.md over ${O}/candidates.json and carried prior confirmations. For each unique proposed confirmed or needs_validation candidate, in fingerprint order, create a fresh verifier id "v-NN" (never a hunter of that candidate) with scratch/ and artifacts/, and write agents/<id>/brief.md with exactly what that section says a verifier receives, including the "Candidate-verifier prompt" and promotion procedure copied verbatim.${QUICK ? ' Quick profile: the brief also carries every Phase 5 record check, and the verifier returns the final schema-shaped record.' : ''} The brief must say to write the single decision object to agents/<id>/result.json. Return assignments with agent_id, brief_path, result_path, fingerprint.`,
   'Validate')
+// The steward's inline return can be truncated; the on-disk briefs are authoritative.
+const vl = await steward('list-verifiers',
+  `Change no file. List every verifier created by the verifier-briefs operation: read ${O}/agents/verifier-assignments.json if it exists, otherwise enumerate ${O}/agents/v-*/brief.md and take each fingerprint from its brief. Return EVERY verifier inline in the assignments array with agent_id, brief_path, result_path (agents/<id>/result.json, absolute) and fingerprint, plus assignment_count. Never return a sample or a pointer to the file. If neither exists because there were no candidates to verify, that is not an error: return ok=true with an empty assignments array and assignment_count 0.`,
+  'Validate')
+if ((vl.assignments || []).length < (vl.assignment_count || 0)) throw new Error(`steward listed ${(vl.assignments || []).length} of ${vl.assignment_count} verifiers`)
+if ((vl.assignments || []).length > (vb.assignments || []).length) vb = vl
 let verifierJobs = vb.assignments || []
 if (MAX_AGENTS && verifierJobs.length > remaining()) {
   const skipped = verifierJobs.slice(Math.max(0, remaining()))
@@ -257,12 +263,17 @@ if (!QUICK) {
   const rb = await steward('reviewer-briefs',
     `For each final confirmed and needs_validation record in findings.json, create a fresh reviewer id "r-NN" and write agents/<id>/brief.md with the record, the Phase 5 checks from VALIDATION-AND-REPORTING.md, and the exact verified/replace return contract. Return assignments with agent_id, brief_path, fingerprint.`,
     'Review')
+  const rl = await steward('list-reviewers',
+    `Change no file. Enumerate ${O}/agents/r-*/brief.md created by the reviewer-briefs operation and take each fingerprint from its brief. Return EVERY reviewer inline in the assignments array with agent_id, brief_path and fingerprint, plus assignment_count. Never return a sample or a pointer to a file. If there are none because findings.json has no confirmed or needs_validation record, return ok=true with an empty assignments array and assignment_count 0.`,
+    'Review')
+  if ((rl.assignments || []).length < (rl.assignment_count || 0)) throw new Error(`steward listed ${(rl.assignments || []).length} of ${rl.assignment_count} reviewers`)
+  if ((rl.assignments || []).length > (rb.assignments || []).length) rb.assignments = rl.assignments
   const reviewJobs = MAX_AGENTS ? (rb.assignments || []).slice(0, Math.max(0, remaining())) : (rb.assignments || [])
   if (reviewJobs.length < (rb.assignments || []).length) log(`review budget exhausted: ${(rb.assignments || []).length - reviewJobs.length} records unreviewed`)
   const reviews = await runWorkers(reviewJobs, () => 'security-reviewer', () => 'sonnet', 'Review', REVIEW)
   let round = 0
   let ap = await steward('apply-reviews',
-    `Apply these Phase 5 reviewer results per VALIDATION-AND-REPORTING.md. Discard a missing or malformed result without repairing it. Apply non-material corrections directly. For each material replacement, write a brief for a new independent re-verifier (id "rv${round}-NN", never anyone who hunted, validated, or reviewed that fingerprint) and return it in assignments. A record whose review is missing stays unreviewed: set run_status "incomplete". Run both validators.
+    `Apply these Phase 5 reviewer results per VALIDATION-AND-REPORTING.md. Discard a missing or malformed result without repairing it. Apply non-material corrections directly. For each material replacement, write a brief for a new independent re-verifier (id "rv${round}-NN", never anyone who hunted, validated, or reviewed that fingerprint) and return it in assignments. A record whose review is missing from the reviewer results below stays unreviewed: set run_status "incomplete". Reviewers return their decision to the workflow and write no result.json, so judge from the results below, never from files. Record "record_reviews" in run-metadata.json as {reviewed, verified, replaced, missing} counts. Run both validators.
 ${reviewJobs.length < (rb.assignments || []).length ? `Not reviewed for budget: ${JSON.stringify((rb.assignments || []).slice(reviewJobs.length).map((a) => a.fingerprint))}.` : ''}
 Reviewer results: ${JSON.stringify(reviews.filter(Boolean).map(({ a, r }) => ({ agent_id: a.agent_id, fingerprint: a.fingerprint, result: r })))}`,
     'Review')
@@ -283,7 +294,7 @@ Outcomes: ${outcomes(rv)}`,
 // Phase 6
 phase('Report')
 const rp = await steward('report-brief',
-  `Create report editor id "report" with scratch/, and write agents/report/brief.md with the Phase 6 section of VALIDATION-AND-REPORTING.md verbatim, the paths of findings.json, coverage-ledger.json, and run-metadata.json, any incomplete-run reasons, and the instruction to return the full REPORT.md, FINDINGS-DETAIL.md, and NEEDS-VALIDATION.md drafts as structured output without writing any file. Return it as assignments[0].`,
+  `Create report editor id "report" with scratch/, and write agents/report/brief.md with the Phase 6 section of VALIDATION-AND-REPORTING.md verbatim, the paths of findings.json, coverage-ledger.json, and run-metadata.json, any incomplete-run reasons, the coverage critic outcomes ("critics", "final_critic") and record review counts ("record_reviews") from run-metadata.json (critics and reviewers write no result.json, so the brief must not point the editor at one), and the instruction to return the full REPORT.md, FINDINGS-DETAIL.md, and NEEDS-VALIDATION.md drafts as structured output without writing any file. Return it as assignments[0].`,
   'Report')
 // Claude Code refuses subagent Writes of report files, so drafts come back as data.
 const DRAFTS = {
@@ -339,7 +350,7 @@ const simpleNote = simple
   ? `As the last step, after run_status is final: write this summary writer object as JSON to ${O}/summary.json with a Bash quoted heredoc whose delimiter does not occur in the text, then run \`${summaryCmd}\`. If it reports a mismatch with findings.json, fix only the named entries in summary.json from the records and rerun it.\n\n${JSON.stringify(simple)}\n\n`
   : 'The summary writer returned nothing: skip SIMPLE-SUMMARY and say so in incomplete_reason only if run_status is otherwise complete. '
 const fin = await steward('finalize',
-  `${draftNote}Check that report counts and verdicts match findings.json and the ledger, correct the files if not, run both validators, and set run_status "complete" only if every terminal condition in SKILL.md "Full audit workflow" holds; otherwise keep "incomplete" with exact reasons.\n\n${simpleNote}Return counts {confirmed_by_severity, needs_validation, rejected, units_by_status} and run_status.`,
+  `${draftNote}Check that report counts and verdicts match findings.json and the ledger, correct the files if not, run both validators, and set run_status "complete" only if every terminal condition in SKILL.md "Full audit workflow" holds; otherwise keep "incomplete" with exact reasons. Coverage critics and Phase 5 reviewers return their results to the workflow as structured output and are not required to write a result.json: never treat a missing critic or reviewer result file as a reason for "incomplete"; judge from the ledger, findings.json and the "critics", "final_critic" and "record_reviews" entries in run-metadata.json. A needs_validation record whose ledger unit stays "candidate" with its blocker is a final disposition, not an incomplete run.\n\n${simpleNote}Return counts {confirmed_by_severity, needs_validation, rejected, units_by_status} and run_status.`,
   'Report')
 
 return {
